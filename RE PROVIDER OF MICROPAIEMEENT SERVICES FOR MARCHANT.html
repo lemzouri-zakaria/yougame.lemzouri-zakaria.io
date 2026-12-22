@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="h-full bg-[#F3EFEA] text-[#3D1E0B]">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ألعاب الدفع المصغر - MicroPay Games</title>
+    
+    <!-- PWA & Manifest Links -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#D49B39">
+    <link rel="apple-touch-icon" href="./icons/icon-192x192.png">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        cream: {
+                            50: '#FAF7F0',
+                            100: '#F3EFEA',
+                            200: '#EBE0C7',
+                        },
+                        amberGold: {
+                            500: '#D49B39',
+                            600: '#B8822A',
+                            700: '#96671E',
+                        },
+                        rustBrown: {
+                            600: '#A95C33',
+                            700: '#8A4825',
+                            800: '#6B3519',
+                            900: '#4D2410'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .glass {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(212, 155, 57, 0.2);
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col font-sans bg-cream-100 text-rustBrown-900 selection:bg-amberGold-500 selection:text-white">
+
+    <!-- نافذة منبثقة لتسجيل الدخول / المصادقة -->
+    <div id="authModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
+        <div class="glass w-full max-w-md rounded-2xl shadow-2xl p-8 border border-amberGold-500/30 transform transition-all text-right">
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-amberGold-500 text-white text-2xl font-bold shadow-lg mb-3">
+                    <i class="fa-solid fa-gamepad"></i>
+                </div>
+                <h2 class="text-2xl font-black text-rustBrown-900">مرحباً بك في MicroGames</h2>
+                <p class="text-sm text-rustBrown-700 mt-1">سجل دخولك أو أنشئ حساباً للبدء في اللعب والشحن</p>
+            </div>
+
+            <form id="authForm" onsubmit="handleAuth(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-rustBrown-800 mb-1">اسم المستخدم</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 right-0 pr-3 flex items-center text-amberGold-600"><i class="fa-solid fa-user"></i></span>
+                        <input type="text" id="authName" required placeholder="مثال: زكرياء" class="w-full pr-10 pl-4 py-2.5 rounded-xl border border-cream-200 bg-white/85 focus:outline-none focus:ring-2 focus:ring-amberGold-500 text-sm">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-rustBrown-800 mb-1">رقم الواتساب</label>
+                    <div class="header-whatsapp relative">
+                        <span class="absolute inset-y-0 right-0 pr-3 flex items-center text-green-600"><i class="fa-brands fa-whatsapp text-lg"></i></span>
+                        <input type="tel" id="authWhatsapp" required placeholder="+212 600 000 000" class="w-full pr-10 pl-4 py-2.5 rounded-xl border border-cream-200 bg-white/85 focus:outline-none focus:ring-2 focus:ring-amberGold-500 text-sm text-left" dir="ltr">
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full py-3 px-4 bg-gradient-to-r from-amberGold-500 to-rustBrown-600 text-white font-bold rounded-xl shadow-lg hover:opacity-95 transition transform active:scale-95 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-right-to-bracket"></i> تأكيد الدخول والمتابعة
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- محتوى الموقع الرئيسي (مخفي حتى يتم تسجيل الدخول) -->
+    <div id="mainApp" class="hidden flex-col h-full">
+        <!-- رأس الصفحة -->
+        <header class="bg-white/95 border-b border-cream-200 shadow-sm sticky top-0 z-30">
+            <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amberGold-500 flex items-center justify-center text-white font-bold text-lg shadow">
+                        <i class="fa-solid fa-coins"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-lg leading-tight text-rustBrown-900">منصة الألعاب والتسديد</h1>
+                        <p class="text-xs text-rustBrown-700">متصل كـ: <span id="userDisplayName" class="font-semibold text-amberGold-600"></span></p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-4">
+                    <div class="bg-cream-100 px-3 py-1.5 rounded-xl border border-amberGold-500/30 flex items-center gap-2">
+                        <i class="fa-solid fa-wallet text-amberGold-600"></i>
+                        <span class="text-xs font-bold uppercase text-rustBrown-800">الرصيد:</span>
+                        <span id="userCredits" class="font-black text-rustBrown-900 text-sm">0</span> <span class="text-xs font-semibold text-amberGold-600">رصيد</span>
+                    </div>
+                    <button onclick="logout()" class="text-xs text-rustBrown-700 hover:text-rustBrown-900 font-semibold px-2 py-1 bg-cream-200/50 rounded-lg" title="خروج">
+                        <i class="fa-solid fa-power-off"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- شريط التنقل -->
+        <nav class="bg-white border-b border-cream-200 shadow-inner">
+            <div class="max-w-6xl mx-auto px-4 flex gap-2 overflow-x-auto">
+                <button onclick="switchTab('game')" id="btn-tab-game" class="tab-btn px-4 py-3 font-bold text-sm text-amberGold-600 border-b-2 border-amberGold-600 flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-dice"></i> لعبة الحظ والمراهنة
+                </button>
+                <button onclick="switchTab('recharge')" id="btn-tab-recharge" class="tab-btn px-4 py-3 font-bold text-sm text-rustBrown-700 hover:text-amberGold-600 flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-mobile-screen-button"></i> شحن الرصيد (SMS / مكالمة)
+                </button>
+                <button onclick="switchTab('script')" id="btn-tab-script" class="tab-btn px-4 py-3 font-bold text-sm text-rustBrown-700 hover:text-amberGold-600 flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-code"></i> إدراج سكربت المزود
+                </button>
+            </div>
+        </nav>
+
+        <!-- الأقسام الرئيسية -->
+        <main class="flex-1 max-w-6xl w-full mx-auto p-4 overflow-y-auto">
+            
+            <!-- القسم 1 : لعبة الحظ -->
+            <div id="tab-game" class="tab-content space-y-6">
+                <div class="glass p-6 rounded-2xl shadow-lg border border-amberGold-500/20 text-center max-w-xl mx-auto">
+                    <h2 class="text-2xl font-black text-rustBrown-900 mb-2">عجلة الحظ الذهبية</h2>
+                    <p class="text-sm text-rustBrown-700 mb-6">راهن برصيدك، أدر العجلة وحاول مضاعفة أرباحك فوراً!</p>
+                    
+                    <div class="relative w-64 h-64 mx-auto mb-6 flex items-center justify-center bg-gradient-to-tr from-amberGold-500 to-rustBrown-700 rounded-full shadow-xl border-4 border-white">
+                        <div id="wheel" class="absolute inset-2 rounded-full border-2 border-dashed border-white/40 flex items-center justify-center transition-transform duration-1000 text-white font-black text-xl">
+                            🎰 MICROPAY
+                        </div>
+                        <div class="absolute -top-3 w-6 h-6 bg-rustBrown-900 rotate-45 border-2 border-white"></div>
+                    </div>
+
+                    <div class="flex items-center justify-center gap-3 mb-4">
+                        <label class="text-xs font-bold uppercase text-rustBrown-800">قيمة الرهان:</label>
+                        <input type="number" id="betAmount" value="10" min="5" max="500" class="w-24 px-3 py-1.5 text-center rounded-xl border border-cream-200 font-bold bg-white">
+                    </div>
+
+                    <button onclick="spinWheel()" id="spinBtn" class="w-full py-3.5 bg-gradient-to-r from-amberGold-500 to-rustBrown-600 text-white font-bold rounded-xl shadow-lg hover:opacity-95 transition transform active:scale-95">
+                        إدارة العجلة (التكلفة: <span id="betCostDisplay">10</span> رصيد)
+                    </button>
+                    <div id="gameResult" class="mt-4 text-sm font-bold min-h-[24px]"></div>
+                </div>
+            </div>
+
+            <!-- القسم 2 : شحن الرصيد عبر الدفع المصغر -->
+            <div id="tab-recharge" class="tab-content hidden space-y-6 max-w-2xl mx-auto">
+                <div class="glass p-6 rounded-2xl shadow-lg border border-amberGold-500/20 text-right">
+                    <h2 class="text-xl font-black text-rustBrown-900 mb-2"><i class="fa-solid fa-credit-card text-amberGold-600"></i> شحن الرصيد عبر الدفع المصغر</h2>
+                    <p class="text-sm text-rustBrown-700 mb-6">استخدم خدمات شركائنا (StarPass, Allopass, Mobiyo...) للحصول على الرموز الخاصة بك.</p>
+
+                    <!-- مساحة تضمين سكربت المزود -->
+                    <div id="micropayment-script-container" class="bg-white p-4 rounded-xl border-2 border-dashed border-amberGold-500/50 mb-6 text-center">
+                        <p class="text-xs font-bold text-amberGold-700 mb-2"><i class="fa-solid fa-circle-info"></i> مكان عرض أداة الدفع الخاصة بالمزود (StarPass / Mobiyo)</p>
+                        <!-- ⚠️ أضف سكربت المزود الخاص بك هنا ⚠️ -->
+                        <div class="p-3 bg-cream-50 rounded-lg border border-cream-200 text-center">
+                            <span class="text-xs text-rustBrown-700">سيتم عرض واجهة الدفع الخاصة بالشركة هنا تلقائياً</span>
+                        </div>
+                    </div>
+
+                    <!-- نموذج إدخال رمز التحقق -->
+                    <div class="space-y-4 pt-4 border-t border-cream-200">
+                        <h3 class="text-sm font-bold text-rustBrown-900">أدخل الرمز الذي تلقيته عبر رسالة قصيرة SMS أو المكالمة:</h3>
+                        <div class="flex gap-2" dir="ltr">
+                            <button onclick="verifyCode()" class="px-6 py-2.5 bg-rustBrown-800 text-white font-bold rounded-xl text-sm shadow hover:bg-rustBrown-900 transition">
+                                تحقق
+                            </button>
+                            <input type="text" id="smsCodeInput" placeholder="EX: PASS1234" class="flex-1 px-4 py-2.5 rounded-xl border border-cream-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-amberGold-500 font-mono uppercase text-right">
+                        </div>
+                        <p class="text-xs text-rustBrown-700">💡 رمز تجريبي مجاني للاختبار: <code class="bg-cream-200 px-1.5 py-0.5 rounded font-mono text-rustBrown-900 font-bold">DEMO100</code></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- القسم 3 : دليل دمج السكربت -->
+            <div id="tab-script" class="tab-content hidden space-y-6 max-w-3xl mx-auto">
+                <div class="glass p-6 rounded-2xl shadow-lg border border-amberGold-500/20 space-y-4 text-right">
+                    <h2 class="text-xl font-black text-rustBrown-900"><i class="fa-solid fa-code text-amberGold-600"></i> دليل دمج سكربتات الدفع المصغر</h2>
+                    <p class="text-sm text-rustBrown-700">لربط خدمات StarPass أو Allopass أو Mobiyo، قم بلصق كود الـ JavaScript أو الـ iframe الخاص بمزود الخدمة في المكان المخصص داخل قسم الشحن.</p>
+                    
+                    <div class="bg-rustBrown-900 text-cream-100 p-4 rounded-xl font-mono text-xs overflow-x-auto shadow-inner" dir="ltr">
+                        <pre>&lt;!-- مثال على تضمين سكربت StarPass أو Mobiyo --&gt;
+&lt;script type="text/javascript" src="https://script.starpass.fr/ihi.php?id=XXXXXX"&gt;&lt;/script&gt;
+&lt;noscript&gt;يرجى تفعيل JavaScript لعرض نافذة الدفع.&lt;/noscript&gt;</pre>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- كود الجافاسكريبت للتحكم بالمنصة -->
+    <script>
+        let currentUser = null;
+        let userCredits = 50; // رصيد افتراضي ابتدائي
+
+        // التحقق من حالة تسجيل الدخول عند تحميل الصفحة
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedUser = localStorage.getItem('micropay_user');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                userCredits = parseInt(localStorage.getItem('micropay_credits') || '50');
+                initApp();
+            } else {
+                document.getElementById('authModal').classList.remove('hidden');
+            }
+        });
+
+        function handleAuth(e) {
+            e.preventDefault();
+            const name = document.getElementById('authName').value.trim();
+            const whatsapp = document.getElementById('authWhatsapp').value.trim();
+
+            if (!name || !whatsapp) return;
+
+            currentUser = { name, whatsapp };
+            localStorage.setItem('micropay_user', JSON.stringify(currentUser));
+            localStorage.setItem('micropay_credits', userCredits);
+
+            document.getElementById('authModal').classList.add('hidden');
+            initApp();
+        }
+
+        function initApp() {
+            document.getElementById('mainApp').classList.remove('hidden');
+            document.getElementById('mainApp').classList.add('flex');
+            document.getElementById('userDisplayName').textContent = currentUser.name;
+            updateCreditsDisplay();
+        }
+
+        function logout() {
+            localStorage.removeItem('micropay_user');
+            location.reload();
+        }
+
+        function updateCreditsDisplay() {
+            document.getElementById('userCredits').textContent = userCredits;
+            localStorage.setItem('micropay_credits', userCredits);
+        }
+
+        // التنقل بين التبويبات
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(el => {
+                el.classList.remove('text-amberGold-600', 'border-b-2', 'border-amberGold-600');
+                el.classList.add('text-rustBrown-700');
+            });
+
+            document.getElementById('tab-' + tabId).classList.remove('hidden');
+            const activeBtn = document.getElementById('btn-tab-' + tabId);
+            activeBtn.classList.remove('text-rustBrown-700');
+            activeBtn.classList.add('text-amberGold-600', 'border-b-2', 'border-amberGold-600');
+        }
+
+        // لعبة الحظ المصغرة
+        function spinWheel() {
+            const betInput = document.getElementById('betAmount');
+            const bet = parseInt(betInput.value);
+            const resultDiv = document.getElementById('gameResult');
+
+            if (isNaN(bet) || bet <= 0) {
+                resultDiv.innerHTML = '<span class="text-red-600">الرجاء إدخال مبلغ رهان صالح.</span>';
+                return;
+            }
+
+            if (userCredits < bet) {
+                resultDiv.innerHTML = '<span class="text-red-600">رصيدك غير كافٍ! يرجى شحن حسابك.</span>';
+                return;
+            }
+
+            userCredits -= bet;
+            updateCreditsDisplay();
+
+            const wheel = document.getElementById('wheel');
+            const randomRotation = Math.floor(Math.random() * 3600) + 720;
+            wheel.style.transform = `rotate(${randomRotation}deg)`;
+
+            document.getElementById('spinBtn').disabled = true;
+            resultDiv.innerHTML = '<span class="text-amberGold-600">جاري تدوير العجلة... 🎲</span>';
+
+            setTimeout(() => {
+                const win = Math.random() > 0.45; // نسبة الفوز 55%
+                if (win) {
+                    const multiplier = Math.random() > 0.8 ? 3 : 2;
+                    const winnings = bet * multiplier;
+                    userCredits += winnings;
+                    updateCreditsDisplay();
+                    resultDiv.innerHTML = `<span class="text-green-700">🎉 مبروك! ربحت +${winnings} رصيد إضافي!</span>`;
+                    confetti({ particleCount: 80, spread: 60, origin: { y: 0.6 } });
+                } else {
+                    resultDiv.innerHTML = `<span class="text-rustBrown-800">😢 حظ أوفر في المرة القادمة!</span>`;
+                }
+                document.getElementById('spinBtn').disabled = false;
+            }, 1000);
+        }
+
+        // التحقق من كود الدفع المصغر (محاكاة StarPass / Mobiyo / Allopass)
+        function verifyCode() {
+            const code = document.getElementById('smsCodeInput').value.trim().toUpperCase();
+            if (!code) return;
+
+            if (code === 'DEMO100' || code.startsWith('PASS')) {
+                userCredits += 100;
+                updateCreditsDisplay();
+                alert('تم التحقق من الكود بنجاح! تمت إضافة 100 رصيد لحسابك.');
+                document.getElementById('smsCodeInput').value = '';
+                confetti({ particleCount: 100, spread: 70, origin: { y: 0.5 } });
+            } else {
+                alert('الرمز غير صالح أو تم استخدامه مسبقاً. (استخدم رمز التجربة: DEMO100)');
+            }
+        }
+    </script>
+</body>
+</html>
