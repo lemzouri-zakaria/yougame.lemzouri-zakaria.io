@@ -1,330 +1,97 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl" class="h-full bg-[#F3EFEA] text-[#3D1E0B]">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ألعاب الدفع المصغر - MicroPay Games</title>
-    
-    <!-- PWA & Manifest Links -->
-    <link rel="manifest" href="./manifest.json">
-    <meta name="theme-color" content="#D49B39">
-    <link rel="apple-touch-icon" href="./icons/icon-192x192.png">
-
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- FontAwesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Canvas Confetti -->
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
-
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        cream: {
-                            50: '#FAF7F0',
-                            100: '#F3EFEA',
-                            200: '#EBE0C7',
-                        },
-                        amberGold: {
-                            500: '#D49B39',
-                            600: '#B8822A',
-                            700: '#96671E',
-                        },
-                        rustBrown: {
-                            600: '#A95C33',
-                            700: '#8A4825',
-                            800: '#6B3519',
-                            900: '#4D2410'
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        .glass {
-            background: rgba(255, 255, 255, 0.85);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(212, 155, 57, 0.2);
-        }
-    </style>
-</head>
-<body class="h-full flex flex-col font-sans bg-cream-100 text-rustBrown-900 selection:bg-amberGold-500 selection:text-white">
-
-    <!-- نافذة منبثقة لتسجيل الدخول / المصادقة -->
-    <div id="authModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
-        <div class="glass w-full max-w-md rounded-2xl shadow-2xl p-8 border border-amberGold-500/30 transform transition-all text-right">
-            <div class="text-center mb-6">
-                <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-amberGold-500 text-white text-2xl font-bold shadow-lg mb-3">
-                    <i class="fa-solid fa-gamepad"></i>
-                </div>
-                <h2 class="text-2xl font-black text-rustBrown-900">مرحباً بك في MicroGames</h2>
-                <p class="text-sm text-rustBrown-700 mt-1">سجل دخولك أو أنشئ حساباً للبدء في اللعب والشحن</p>
-            </div>
-
-            <form id="authForm" onsubmit="handleAuth(event)" class="space-y-4">
-                <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-rustBrown-800 mb-1">اسم المستخدم</label>
-                    <div class="relative">
-                        <span class="absolute inset-y-0 right-0 pr-3 flex items-center text-amberGold-600"><i class="fa-solid fa-user"></i></span>
-                        <input type="text" id="authName" required placeholder="مثال: زكرياء" class="w-full pr-10 pl-4 py-2.5 rounded-xl border border-cream-200 bg-white/85 focus:outline-none focus:ring-2 focus:ring-amberGold-500 text-sm">
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-rustBrown-800 mb-1">رقم الواتساب</label>
-                    <div class="header-whatsapp relative">
-                        <span class="absolute inset-y-0 right-0 pr-3 flex items-center text-green-600"><i class="fa-brands fa-whatsapp text-lg"></i></span>
-                        <input type="tel" id="authWhatsapp" required placeholder="+212 600 000 000" class="w-full pr-10 pl-4 py-2.5 rounded-xl border border-cream-200 bg-white/85 focus:outline-none focus:ring-2 focus:ring-amberGold-500 text-sm text-left" dir="ltr">
-                    </div>
-                </div>
-
-                <button type="submit" class="w-full py-3 px-4 bg-gradient-to-r from-amberGold-500 to-rustBrown-600 text-white font-bold rounded-xl shadow-lg hover:opacity-95 transition transform active:scale-95 flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-right-to-bracket"></i> تأكيد الدخول والمتابعة
-                </button>
-            </form>
-        </div>
-    </div>
-
-    <!-- محتوى الموقع الرئيسي (مخفي حتى يتم تسجيل الدخول) -->
-    <div id="mainApp" class="hidden flex-col h-full">
-        <!-- رأس الصفحة -->
-        <header class="bg-white/95 border-b border-cream-200 shadow-sm sticky top-0 z-30">
-            <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-amberGold-500 flex items-center justify-center text-white font-bold text-lg shadow">
-                        <i class="fa-solid fa-coins"></i>
-                    </div>
-                    <div>
-                        <h1 class="font-bold text-lg leading-tight text-rustBrown-900">منصة الألعاب والتسديد</h1>
-                        <p class="text-xs text-rustBrown-700">متصل كـ: <span id="userDisplayName" class="font-semibold text-amberGold-600"></span></p>
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-4">
-                    <div class="bg-cream-100 px-3 py-1.5 rounded-xl border border-amberGold-500/30 flex items-center gap-2">
-                        <i class="fa-solid fa-wallet text-amberGold-600"></i>
-                        <span class="text-xs font-bold uppercase text-rustBrown-800">الرصيد:</span>
-                        <span id="userCredits" class="font-black text-rustBrown-900 text-sm">0</span> <span class="text-xs font-semibold text-amberGold-600">رصيد</span>
-                    </div>
-                    <button onclick="logout()" class="text-xs text-rustBrown-700 hover:text-rustBrown-900 font-semibold px-2 py-1 bg-cream-200/50 rounded-lg" title="خروج">
-                        <i class="fa-solid fa-power-off"></i>
-                    </button>
-                </div>
-            </div>
-        </header>
-
-        <!-- شريط التنقل -->
-        <nav class="bg-white border-b border-cream-200 shadow-inner">
-            <div class="max-w-6xl mx-auto px-4 flex gap-2 overflow-x-auto">
-                <button onclick="switchTab('game')" id="btn-tab-game" class="tab-btn px-4 py-3 font-bold text-sm text-amberGold-600 border-b-2 border-amberGold-600 flex items-center gap-2 whitespace-nowrap">
-                    <i class="fa-solid fa-dice"></i> لعبة الحظ والمراهنة
-                </button>
-                <button onclick="switchTab('recharge')" id="btn-tab-recharge" class="tab-btn px-4 py-3 font-bold text-sm text-rustBrown-700 hover:text-amberGold-600 flex items-center gap-2 whitespace-nowrap">
-                    <i class="fa-solid fa-mobile-screen-button"></i> شحن الرصيد (SMS / مكالمة)
-                </button>
-                <button onclick="switchTab('script')" id="btn-tab-script" class="tab-btn px-4 py-3 font-bold text-sm text-rustBrown-700 hover:text-amberGold-600 flex items-center gap-2 whitespace-nowrap">
-                    <i class="fa-solid fa-code"></i> إدراج سكربت المزود
-                </button>
-            </div>
-        </nav>
-
-        <!-- الأقسام الرئيسية -->
-        <main class="flex-1 max-w-6xl w-full mx-auto p-4 overflow-y-auto">
-            
-            <!-- القسم 1 : لعبة الحظ -->
-            <div id="tab-game" class="tab-content space-y-6">
-                <div class="glass p-6 rounded-2xl shadow-lg border border-amberGold-500/20 text-center max-w-xl mx-auto">
-                    <h2 class="text-2xl font-black text-rustBrown-900 mb-2">عجلة الحظ الذهبية</h2>
-                    <p class="text-sm text-rustBrown-700 mb-6">راهن برصيدك، أدر العجلة وحاول مضاعفة أرباحك فوراً!</p>
-                    
-                    <div class="relative w-64 h-64 mx-auto mb-6 flex items-center justify-center bg-gradient-to-tr from-amberGold-500 to-rustBrown-700 rounded-full shadow-xl border-4 border-white">
-                        <div id="wheel" class="absolute inset-2 rounded-full border-2 border-dashed border-white/40 flex items-center justify-center transition-transform duration-1000 text-white font-black text-xl">
-                            🎰 MICROPAY
-                        </div>
-                        <div class="absolute -top-3 w-6 h-6 bg-rustBrown-900 rotate-45 border-2 border-white"></div>
-                    </div>
-
-                    <div class="flex items-center justify-center gap-3 mb-4">
-                        <label class="text-xs font-bold uppercase text-rustBrown-800">قيمة الرهان:</label>
-                        <input type="number" id="betAmount" value="10" min="5" max="500" class="w-24 px-3 py-1.5 text-center rounded-xl border border-cream-200 font-bold bg-white">
-                    </div>
-
-                    <button onclick="spinWheel()" id="spinBtn" class="w-full py-3.5 bg-gradient-to-r from-amberGold-500 to-rustBrown-600 text-white font-bold rounded-xl shadow-lg hover:opacity-95 transition transform active:scale-95">
-                        إدارة العجلة (التكلفة: <span id="betCostDisplay">10</span> رصيد)
-                    </button>
-                    <div id="gameResult" class="mt-4 text-sm font-bold min-h-[24px]"></div>
-                </div>
-            </div>
-
-            <!-- القسم 2 : شحن الرصيد عبر الدفع المصغر -->
-            <div id="tab-recharge" class="tab-content hidden space-y-6 max-w-2xl mx-auto">
-                <div class="glass p-6 rounded-2xl shadow-lg border border-amberGold-500/20 text-right">
-                    <h2 class="text-xl font-black text-rustBrown-900 mb-2"><i class="fa-solid fa-credit-card text-amberGold-600"></i> شحن الرصيد عبر الدفع المصغر</h2>
-                    <p class="text-sm text-rustBrown-700 mb-6">استخدم خدمات شركائنا (StarPass, Allopass, Mobiyo...) للحصول على الرموز الخاصة بك.</p>
-
-                    <!-- مساحة تضمين سكربت المزود -->
-                    <div id="micropayment-script-container" class="bg-white p-4 rounded-xl border-2 border-dashed border-amberGold-500/50 mb-6 text-center">
-                        <p class="text-xs font-bold text-amberGold-700 mb-2"><i class="fa-solid fa-circle-info"></i> مكان عرض أداة الدفع الخاصة بالمزود (StarPass / Mobiyo)</p>
-                        <!-- ⚠️ أضف سكربت المزود الخاص بك هنا ⚠️ -->
-                        <div class="p-3 bg-cream-50 rounded-lg border border-cream-200 text-center">
-                            <span class="text-xs text-rustBrown-700">سيتم عرض واجهة الدفع الخاصة بالشركة هنا تلقائياً</span>
-                        </div>
-                    </div>
-
-                    <!-- نموذج إدخال رمز التحقق -->
-                    <div class="space-y-4 pt-4 border-t border-cream-200">
-                        <h3 class="text-sm font-bold text-rustBrown-900">أدخل الرمز الذي تلقيته عبر رسالة قصيرة SMS أو المكالمة:</h3>
-                        <div class="flex gap-2" dir="ltr">
-                            <button onclick="verifyCode()" class="px-6 py-2.5 bg-rustBrown-800 text-white font-bold rounded-xl text-sm shadow hover:bg-rustBrown-900 transition">
-                                تحقق
-                            </button>
-                            <input type="text" id="smsCodeInput" placeholder="EX: PASS1234" class="flex-1 px-4 py-2.5 rounded-xl border border-cream-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-amberGold-500 font-mono uppercase text-right">
-                        </div>
-                        <p class="text-xs text-rustBrown-700">💡 رمز تجريبي مجاني للاختبار: <code class="bg-cream-200 px-1.5 py-0.5 rounded font-mono text-rustBrown-900 font-bold">DEMO100</code></p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- القسم 3 : دليل دمج السكربت -->
-            <div id="tab-script" class="tab-content hidden space-y-6 max-w-3xl mx-auto">
-                <div class="glass p-6 rounded-2xl shadow-lg border border-amberGold-500/20 space-y-4 text-right">
-                    <h2 class="text-xl font-black text-rustBrown-900"><i class="fa-solid fa-code text-amberGold-600"></i> دليل دمج سكربتات الدفع المصغر</h2>
-                    <p class="text-sm text-rustBrown-700">لربط خدمات StarPass أو Allopass أو Mobiyo، قم بلصق كود الـ JavaScript أو الـ iframe الخاص بمزود الخدمة في المكان المخصص داخل قسم الشحن.</p>
-                    
-                    <div class="bg-rustBrown-900 text-cream-100 p-4 rounded-xl font-mono text-xs overflow-x-auto shadow-inner" dir="ltr">
-                        <pre>&lt;!-- مثال على تضمين سكربت StarPass أو Mobiyo --&gt;
-&lt;script type="text/javascript" src="https://script.starpass.fr/ihi.php?id=XXXXXX"&gt;&lt;/script&gt;
-&lt;noscript&gt;يرجى تفعيل JavaScript لعرض نافذة الدفع.&lt;/noscript&gt;</pre>
-                    </div>
-                </div>
-            </div>
-
-        </main>
-    </div>
-
-    <!-- كود الجافاسكريبت للتحكم بالمنصة -->
-    <script>
-        let currentUser = null;
-        let userCredits = 50; // رصيد افتراضي ابتدائي
-
-        // التحقق من حالة تسجيل الدخول عند تحميل الصفحة
-        window.addEventListener('DOMContentLoaded', () => {
-            const savedUser = localStorage.getItem('micropay_user');
-            if (savedUser) {
-                currentUser = JSON.parse(savedUser);
-                userCredits = parseInt(localStorage.getItem('micropay_credits') || '50');
-                initApp();
-            } else {
-                document.getElementById('authModal').classList.remove('hidden');
-            }
-        });
-
-        function handleAuth(e) {
-            e.preventDefault();
-            const name = document.getElementById('authName').value.trim();
-            const whatsapp = document.getElementById('authWhatsapp').value.trim();
-
-            if (!name || !whatsapp) return;
-
-            currentUser = { name, whatsapp };
-            localStorage.setItem('micropay_user', JSON.stringify(currentUser));
-            localStorage.setItem('micropay_credits', userCredits);
-
-            document.getElementById('authModal').classList.add('hidden');
-            initApp();
-        }
-
-        function initApp() {
-            document.getElementById('mainApp').classList.remove('hidden');
-            document.getElementById('mainApp').classList.add('flex');
-            document.getElementById('userDisplayName').textContent = currentUser.name;
-            updateCreditsDisplay();
-        }
-
-        function logout() {
-            localStorage.removeItem('micropay_user');
-            location.reload();
-        }
-
-        function updateCreditsDisplay() {
-            document.getElementById('userCredits').textContent = userCredits;
-            localStorage.setItem('micropay_credits', userCredits);
-        }
-
-        // التنقل بين التبويبات
-        function switchTab(tabId) {
-            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
-            document.querySelectorAll('.tab-btn').forEach(el => {
-                el.classList.remove('text-amberGold-600', 'border-b-2', 'border-amberGold-600');
-                el.classList.add('text-rustBrown-700');
-            });
-
-            document.getElementById('tab-' + tabId).classList.remove('hidden');
-            const activeBtn = document.getElementById('btn-tab-' + tabId);
-            activeBtn.classList.remove('text-rustBrown-700');
-            activeBtn.classList.add('text-amberGold-600', 'border-b-2', 'border-amberGold-600');
-        }
-
-        // لعبة الحظ المصغرة
-        function spinWheel() {
-            const betInput = document.getElementById('betAmount');
-            const bet = parseInt(betInput.value);
-            const resultDiv = document.getElementById('gameResult');
-
-            if (isNaN(bet) || bet <= 0) {
-                resultDiv.innerHTML = '<span class="text-red-600">الرجاء إدخال مبلغ رهان صالح.</span>';
-                return;
-            }
-
-            if (userCredits < bet) {
-                resultDiv.innerHTML = '<span class="text-red-600">رصيدك غير كافٍ! يرجى شحن حسابك.</span>';
-                return;
-            }
-
-            userCredits -= bet;
-            updateCreditsDisplay();
-
-            const wheel = document.getElementById('wheel');
-            const randomRotation = Math.floor(Math.random() * 3600) + 720;
-            wheel.style.transform = `rotate(${randomRotation}deg)`;
-
-            document.getElementById('spinBtn').disabled = true;
-            resultDiv.innerHTML = '<span class="text-amberGold-600">جاري تدوير العجلة... 🎲</span>';
-
-            setTimeout(() => {
-                const win = Math.random() > 0.45; // نسبة الفوز 55%
-                if (win) {
-                    const multiplier = Math.random() > 0.8 ? 3 : 2;
-                    const winnings = bet * multiplier;
-                    userCredits += winnings;
-                    updateCreditsDisplay();
-                    resultDiv.innerHTML = `<span class="text-green-700">🎉 مبروك! ربحت +${winnings} رصيد إضافي!</span>`;
-                    confetti({ particleCount: 80, spread: 60, origin: { y: 0.6 } });
-                } else {
-                    resultDiv.innerHTML = `<span class="text-rustBrown-800">😢 حظ أوفر في المرة القادمة!</span>`;
-                }
-                document.getElementById('spinBtn').disabled = false;
-            }, 1000);
-        }
-
-        // التحقق من كود الدفع المصغر (محاكاة StarPass / Mobiyo / Allopass)
-        function verifyCode() {
-            const code = document.getElementById('smsCodeInput').value.trim().toUpperCase();
-            if (!code) return;
-
-            if (code === 'DEMO100' || code.startsWith('PASS')) {
-                userCredits += 100;
-                updateCreditsDisplay();
-                alert('تم التحقق من الكود بنجاح! تمت إضافة 100 رصيد لحسابك.');
-                document.getElementById('smsCodeInput').value = '';
-                confetti({ particleCount: 100, spread: 70, origin: { y: 0.5 } });
-            } else {
-                alert('الرمز غير صالح أو تم استخدامه مسبقاً. (استخدم رمز التجربة: DEMO100)');
-            }
-        }
-    </script>
-</body>
-</html>
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>YouGame</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:#efefef;color:#4a1c05}
+.demo{background:#4a1c05;color:#ffe3a3;text-align:center;padding:6px;font-size:.85rem;font-weight:700}
+header{background:#f5efe0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 5%;box-shadow:0 2px 6px #0001}
+.logo{font-weight:800;font-size:1.15rem}nav{display:flex;flex-wrap:wrap;gap:4px}
+nav button{background:none;border:0;color:#9c4a1a;font:600 .95rem inherit;font-family:inherit;padding:10px 14px;border-radius:8px;cursor:pointer}nav button.on{background:#ebdfc8}
+.pill{background:#fbf8f0;border:1px solid #ecd3ae;border-radius:30px;padding:8px 14px;font-weight:800}
+main{max-width:1215px;margin:auto;padding:24px 16px}.card{background:#f5efe0;border:1px solid #ecd3ae;border-radius:16px;padding:24px;margin-bottom:20px}
+.grid{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.grid .card{margin:0}
+h1,h2,h3{margin:0 0 10px}.mu{color:#9c4a1a}.big{font-size:2rem;font-weight:800}
+.btn{background:#c7792b;color:#fff;border:0;border-radius:10px;padding:12px 18px;font:700 1rem "Segoe UI",system-ui,sans-serif;cursor:pointer;margin:4px 4px 4px 0}.gold{background:#e5a836}.dark{background:#9c4a1a}
+input,select,textarea{width:100%;padding:11px;border:1px solid #ecd3ae;border-radius:10px;background:#fbf8f0;font:inherit;color:inherit;margin:4px 0 12px}input[type=checkbox]{width:auto}
+.wrap{position:relative;width:min(360px,100%);margin:auto}
+#wheel{width:100%;aspect-ratio:1;border-radius:50%;border:6px solid #9c4a1a;transition:transform 2.5s cubic-bezier(.2,.7,.2,1);background:conic-gradient(#047857 0 45deg,#dc2626 0 90deg,#047857 0 135deg,#dc2626 0 180deg,#047857 0 225deg,#dc2626 0 270deg,#047857 0 315deg,#dc2626 0);position:relative}
+#wheel span{position:absolute;left:50%;top:50%;color:#fff;font-weight:800}
+.pin{position:absolute;left:50%;top:-8px;margin-left:-12px;width:24px;height:30px;background:#4a1c05;border-radius:50% 50% 50% 50%/30% 30% 70% 70%;z-index:2}
+#res{font-size:1.6rem;font-weight:800;min-height:2.2rem;text-align:center}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;border-bottom:1px solid #ecd3ae}
+[hidden]{display:none!important}
+</style></head><body>
+<div class="demo">DÉMONSTRATION : aucun paiement, n'envoyez aucun SMS et n'appelez aucun numéro</div>
+<header>
+<div class="logo">🎮 YouGame</div>
+<nav><button data-tab="dash" class="on">📊 Tableau de bord</button><button data-tab="pay">📱 Recharger (SMS/Appel)</button><button data-tab="play">🎲 Mini-jeux</button><button data-tab="partner">🤝 Demande de partenariat</button></nav>
+<div class="pill">🪙 <span id="bal">0</span> crédits</div>
+</header>
+<main>
+<section id="dash">
+<div class="card"><h1>Bienvenue sur la démonstration YouGame</h1><p class="mu">Des mini-jeux de divertissement, sans aucun gain : ni argent, ni lot, ni crédit. Réservé aux 18 ans et plus.</p>
+<button class="btn" data-go="pay">⚡ Recharger</button><button class="btn gold" data-go="play">🎮 Jouer</button></div>
+<div class="grid"><div class="card"><b>SOLDE ACTUEL</b><div class="big" id="bal2">0</div><span class="mu" id="exp"></span></div>
+<div class="card"><b>RECHARGES (démo)</b><div class="big" id="nbuy">0</div></div><div class="card"><b>PARTIES JOUÉES</b><div class="big" id="nplay">0</div><span class="mu">Score sans valeur : <span id="score">0</span></span></div></div>
+<div class="card" style="margin-top:20px"><h2>Historique d'activité</h2><table><thead><tr><th>Type</th><th>Détail</th><th>Date</th></tr></thead><tbody id="hist"></tbody></table></div>
+</section>
+<section id="pay" hidden>
+<div class="card"><h2>Espace recharge de crédits</h2><p class="mu">Prix d'exemple. Validité : 30 jours maximum, sans report. Tous les 5 achats : 5 crédits offerts, valables 30 jours.</p>
+<label><input type="checkbox" id="ok"> J'ai 18 ans ou plus et j'accepte les CGU/CGV</label></div>
+<p><b>Démonstration :</b> aucun partenariat ni paiement actif avec les services ci-dessous.</p>
+<div class="grid" id="providers"></div>
+<div class="card" id="checkout" hidden style="margin-top:20px"><h2>Paiement : <span id="pname"></span></h2><p id="poffer"></p>
+<p class="mu">Code de démonstration : <b>DEMO123</b></p><label>Code reçu<input id="code" autocomplete="off"></label>
+<button class="btn dark" id="validate">Valider le code</button><button class="btn" id="cancel">Annuler</button><p id="err" role="alert"></p></div>
+</section>
+<section id="play" hidden>
+<div class="grid"><div class="card"><h2>🎡 Roue</h2><p class="mu">1 crédit par partie. WIN : 4 cases sur 8.</p><button class="btn gold" data-game="0">↻ Tourner la roue</button>
+<h3 style="margin-top:20px">Autres jeux (1 crédit)</h3><button class="btn" data-game="1">🎲 Dé (WIN 1/2)</button><button class="btn" data-game="2">🎁 Coffre (WIN 1/4)</button><button class="btn" data-game="3">✨ 2 points (WIN 2/5)</button><div id="res" role="status"></div></div>
+<div class="card"><div class="wrap"><div class="pin"></div><div id="wheel"></div></div></div></div>
+</section>
+<section id="partner" hidden>
+<div class="card"><h2>🤝 Demande de partenariat</h2><p class="mu">Pour les auto-entrepreneurs et les entreprises.</p>
+<form id="form"><label>Statut<select name="Statut"><option>Auto-entrepreneur</option><option>Entreprise</option></select></label>
+<label>Nom ou raison sociale<input name="Nom" required></label><label>E-mail professionnel<input name="E-mail" type="email" required></label>
+<label>Pays<input name="Pays" required></label><label>URL de votre site (facultatif)<input name="URL" type="url" placeholder="https://www.exemple.com" maxlength="200"></label>
+<label>Votre projet<textarea name="Projet" rows="4" required></textarea></label>
+<label><input type="checkbox" required> J'accepte que ces informations servent à répondre à ma demande</label><br>
+<button class="btn dark">Préparer ma demande</button></form>
+<div id="out" hidden><p id="note"></p><textarea id="text" rows="8" readonly></textarea></div></div>
+</section>
+<div class="card" style="margin-top:20px"><h3>CGU / CGV et mentions légales (projet à valider)</h3>
+<details><summary>Crédits et validité</summary>Droits d'accès internes, non échangeables et non convertibles en argent. Validité de 30 jours maximum, bonus compris.</details>
+<details><summary>Jeux</summary>Résultats aléatoires WIN ou LOSE. Aucun gain de valeur. Le score n'a aucune valeur.</details>
+<details><summary>Interruption et abus</summary>Une partie non enregistrée est annulée. La fraude ou l'automatisation entraînent la suspension du compte, avec possibilité de contestation.</details>
+<details><summary>Mentions légales et support</summary>Éditeur : LEMZOURI LLC (Wyoming, USA). Adresse, immatriculation, hébergeur, support, médiateur, confidentialité : [à compléter]</details></div>
+</main>
+<script>
+const CONTACT=""; // mettre ici votre e-mail professionnel de contact
+const $=id=>document.getElementById(id),q=s=>document.querySelectorAll(s),DAY=864e5;
+let lots=[],nbuy=0,nplay=0,score=0,angle=0,busy=false;
+function show(t){q("main>section").forEach(s=>s.hidden=s.id!==t);q("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t))}
+q("[data-tab],[data-go]").forEach(b=>b.onclick=()=>show(b.dataset.tab||b.dataset.go));
+function rnd(m){const a=new Uint32Array(1),lim=Math.floor(2**32/m)*m;do crypto.getRandomValues(a);while(a[0]>=lim);return a[0]%m}
+function log(t,d){const tr=document.createElement("tr");[t,d,new Date().toLocaleString("fr-FR")].forEach(v=>tr.insertCell().textContent=v);$("hist").prepend(tr)}
+function render(){lots=lots.filter(l=>l.q>0&&l.e>Date.now());const n=lots.reduce((s,l)=>s+l.q,0);$("bal").textContent=$("bal2").textContent=n;
+$("exp").textContent=lots[0]?"Prochaine expiration : "+new Date(lots[0].e).toLocaleDateString("fr-FR"):"Aucun crédit";$("nbuy").textContent=nbuy;$("nplay").textContent=nplay;$("score").textContent=score}
+const SENDING="Service d'envoi de SMS : encaissement non confirmé";
+const PROVIDERS=[["Allopass (ex-Mobiyo)","Propose SMS+, Internet+ et carte","3,00 €",30],["SMSFactor","Propose une offre SMS+","0,75 €",7],
+["SMS Partner",SENDING,"3,00 €",30],["AllMySMS",SENDING,"3,00 €",30],["HexaSMS",SENDING,"3,00 €",30],["Spot-Hit",SENDING,"3,00 €",30],["OVH SMS",SENDING,"3,00 €",30]];
+let chosen=null;
+PROVIDERS.forEach(p=>{const d=document.createElement("div");d.className="card";d.innerHTML="<h3></h3><p class='mu'></p><p><b></b></p><button class='btn'>Choisir (démo)</button>";
+d.querySelector("h3").textContent=p[0];d.querySelector(".mu").textContent=p[1];d.querySelector("b").textContent=p[3]+" crédits : "+p[2]+" TTC (exemple)";
+d.querySelector("button").onclick=()=>{if(!$("ok").checked)return alert("Cochez la case 18+ et CGU/CGV.");chosen=p;$("pname").textContent=p[0];
+$("poffer").textContent=p[3]+" crédits pour "+p[2]+" TTC (simulation), valables 30 jours.";$("code").value=$("err").textContent="";$("checkout").hidden=false;$("checkout").scrollIntoView();$("code").focus()};$("providers").append(d)});
+$("cancel").onclick=()=>{chosen=null;$("checkout").hidden=true};
+$("validate").onclick=()=>{if(!chosen)return;if($("code").value.trim().toUpperCase()!=="DEMO123"){$("err").textContent="Code incorrect.";return}
+lots.push({q:chosen[3],e:Date.now()+30*DAY});log("Recharge "+chosen[0]+" (démo)","+"+chosen[3]+" crédits");if(++nbuy%5===0){lots.push({q:5,e:Date.now()+30*DAY});log("Fidélité","+5 crédits")}
+chosen=null;$("checkout").hidden=true;render();show("dash");scrollTo(0,0)};
+const wheel=$("wheel");for(let i=0;i<8;i++){const s=document.createElement("span");s.textContent=i%2?"LOSE":"WIN";s.style.transform="translate(-50%,-50%) rotate("+(i*45+22.5)+"deg) translateY(-110px)";wheel.append(s)}
+const GAMES=[["Roue",8,n=>n%2===0,1],["Dé",6,n=>n>=3,1],["Coffre",4,n=>n===0,1],["2 points",5,n=>n<2,2]];
+q("[data-game]").forEach(b=>b.onclick=()=>{if(busy)return;render();if(!lots.length){alert("Aucun crédit : faites une recharge de démonstration.");return show("pay")}
+const i=+b.dataset.game,g=GAMES[i],n=rnd(g[1]),r=g[2](n)?"WIN":"LOSE";lots[0].q--;nplay++;render();
+const end=()=>{busy=false;if(r==="WIN")score+=g[3];$("res").textContent=r;$("res").style.color=r==="WIN"?"#047857":"#dc2626";log(g[0],r);render()};
+if(i)return end();busy=true;$("res").textContent="";angle+=1800+((360-(n*45+22.5)-angle%360)+360)%360;wheel.style.transform="rotate("+angle+"deg)";setTimeout(end,2600)});
+$("form").onsubmit=e=>{e.preventDefault();const t=[...new FormData(e.target)].map(([k,v])=>k+" : "+v).join("\n");$("text").value=t;$("out").hidden=false;
+$("note").textContent=CONTACT?"Envoyez ce texte à "+CONTACT:"Démonstration : rien n'a été envoyé. L'adresse de contact n'est pas encore configurée."};
+render();
+</script></body></html>
